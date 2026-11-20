@@ -1,0 +1,66 @@
+[
+  {
+    "id": 1,
+    "nombre": "Air Motion",
+    "marca": "Nike",
+    "precio": 89990,
+    "stock": 12,
+    "imagen": "tienda/img/air-motion.jpg"
+  },
+  {
+    "id": 2,
+    "nombre": "Court Vision",
+    "marca": "Nike",
+    "precio": 74990,
+    "stock": 0,
+    "imagen": "tienda/img/court-vision.jpg"
+  },
+  {
+    "id": 3,
+    "nombre": "Ultrarun 5",
+    "marca": "Adidas",
+    "precio": 82990,
+    "stock": 8,
+    "imagen": "tienda/img/adidas-ultrarun-5.jpg"
+  },
+  {
+    "id": 4,
+    "nombre": "Grand Court",
+    "marca": "Adidas",
+    "precio": 69990,
+    "stock": 5,
+    "imagen": "tienda/img/adidas-grand-court.jpg"
+  },
+  {
+    "id": 5,
+    "nombre": "Suede Classic",
+    "marca": "Puma",
+    "precio": 65990,
+    "stock": 4,
+    "imagen": "tienda/img/puma-suede-classic.jpg"
+  },
+  {
+    "id": 6,
+    "nombre": "RS-X Street",
+    "marca": "Puma",
+    "precio": 99990,
+    "stock": 0,
+    "imagen": "tienda/img/puma-rs-x-street.jpg"
+  },
+  {
+    "id": 7,
+    "nombre": "574 Core",
+    "marca": "New Balance",
+    "precio": 94990,
+    "stock": 6,
+    "imagen": "tienda/img/574-core.jpg"
+  },
+  {
+    "id": 8,
+    "nombre": "Fresh Foam Arishi",
+    "marca": "New Balance",
+    "precio": 79990,
+    "stock": 3,
+    "imagen": "tienda/img/new-balance-fresh-foam-arishi.jpg"
+  }
+]

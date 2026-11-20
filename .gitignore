@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+
+# Local databases and generated files
+*.sqlite3
+staticfiles/
+media/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Local editor settings
+.vscode/
+
+# Copilot workflow artifacts, not part of the application
+.azure/
+.github/
+
+# Operating system files
+.DS_Store
+Thumbs.db
