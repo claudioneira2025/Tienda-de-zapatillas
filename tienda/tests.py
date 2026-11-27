@@ -279,7 +279,9 @@ class BolsaTest(TiendaConStockTest):
         self.assertContains(response, 'Adidas Grand Court')
         self.assertContains(response, 'Talla 40')
         self.assertContains(response, 'Talla 42')
-        self.assertContains(response, '$159.980')
+        self.assertContains(response, '$89.990')
+        self.assertContains(response, '$69.990')
+        self.assertContains(response, 'id="total-bolsa">$0<')
         self.assertContains(response, 'Finalizar pedido')
         self.assertContains(response, 'bg-danger bolsa-contador">2<')
 
@@ -296,9 +298,23 @@ class BolsaTest(TiendaConStockTest):
         )
         self.assertContains(response, 'Talla 40 · 1 par', count=2)
         self.assertContains(response, '$89.990', count=2)
-        self.assertContains(response, '$179.980')
+        self.assertContains(response, 'id="total-bolsa">$0<')
         self.assertContains(response, 'btn btn-outline-danger btn-sm', count=2)
         self.assertContains(response, 'bg-danger bolsa-contador">2<')
+
+    def test_bolsa_muestra_casilleros_sin_tickear_y_total_cero(self):
+        self.client.post('/comprar/1/', {'talla': '40'})
+        self.client.post('/comprar/4/', {'talla': '42'})
+
+        response = self.client.get('/bolsa/')
+
+        self.assertContains(response, 'type="checkbox"', count=2)
+        self.assertContains(response, 'name="seleccionados"', count=3)
+        self.assertContains(response, 'data-precio="89990"')
+        self.assertContains(response, 'data-precio="69990"')
+        self.assertNotContains(response, ' checked')
+        self.assertContains(response, '0 productos seleccionados')
+        self.assertContains(response, 'id="total-bolsa">$0<')
 
     def test_bolsa_muestra_el_boton_de_eliminar(self):
         self.client.post('/comprar/1/', {'talla': '40'})
@@ -306,7 +322,7 @@ class BolsaTest(TiendaConStockTest):
 
         response = self.client.get('/bolsa/')
 
-        self.assertContains(response, f'action="/bolsa/eliminar/{linea_id}/"')
+        self.assertContains(response, f'formaction="/bolsa/eliminar/{linea_id}/"')
         self.assertContains(response, 'Eliminar')
 
     def test_eliminar_quita_el_articulo_y_devuelve_el_stock(self):
@@ -378,8 +394,13 @@ class BolsaTest(TiendaConStockTest):
 
     def test_finalizar_pedido_vacia_la_bolsa_pero_no_devuelve_stock(self):
         self.client.post('/comprar/1/', {'talla': '40'})
+        ids = [item['linea_id'] for item in self.client.session['bolsa']]
 
-        response = self.client.post('/bolsa/finalizar/', follow=True)
+        response = self.client.post(
+            '/bolsa/finalizar/',
+            {'seleccionados': ids},
+            follow=True,
+        )
 
         self.assertEqual(self.stock_de(1, '40'), self.stock_inicial[1]['40'] - 1)
         self.assertNotIn('bolsa', self.client.session)
@@ -388,6 +409,51 @@ class BolsaTest(TiendaConStockTest):
             '¡Pedido finalizado! Gracias por comprar en Paso Firme.',
         )
         self.assertNotContains(response, 'bg-danger bolsa-contador')
+
+    def test_finalizar_compra_solo_los_productos_seleccionados(self):
+        self.client.post('/comprar/1/', {'talla': '40'})
+        self.client.post('/comprar/4/', {'talla': '42'})
+        ids = [item['linea_id'] for item in self.client.session['bolsa']]
+
+        response = self.client.post(
+            '/bolsa/finalizar/',
+            {'seleccionados': [ids[1]]},
+            follow=True,
+        )
+
+        self.assertEqual(self.stock_de(1, '40'), self.stock_inicial[1]['40'] - 1)
+        self.assertEqual(self.stock_de(4, '42'), self.stock_inicial[4]['42'] - 1)
+        self.assertEqual(
+            [item['linea_id'] for item in self.client.session['bolsa']],
+            [ids[0]],
+        )
+        self.assertContains(
+            response,
+            '¡Pedido finalizado! Gracias por comprar en Paso Firme.',
+        )
+        self.assertContains(response, 'Quedan 1 producto en tu bolsa.')
+        self.assertContains(response, 'bg-danger bolsa-contador">1<')
+
+    def test_finalizar_sin_seleccion_no_compra_nada(self):
+        self.client.post('/comprar/1/', {'talla': '40'})
+        ids = [item['linea_id'] for item in self.client.session['bolsa']]
+
+        response = self.client.post(
+            '/bolsa/finalizar/',
+            {'seleccionados': ['']},
+            follow=True,
+        )
+
+        self.assertEqual(
+            [item['linea_id'] for item in self.client.session['bolsa']],
+            ids,
+        )
+        self.assertContains(response, 'Selecciona al menos un producto de la bolsa.')
+        self.assertNotContains(
+            response,
+            '¡Pedido finalizado! Gracias por comprar en Paso Firme.',
+        )
+        self.assertContains(response, 'bg-danger bolsa-contador">1<')
 
     def test_finalizar_pedido_con_bolsa_vacia_muestra_aviso(self):
         response = self.client.post('/bolsa/finalizar/', follow=True)

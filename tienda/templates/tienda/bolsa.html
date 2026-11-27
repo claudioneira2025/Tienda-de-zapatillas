@@ -7,52 +7,90 @@
     <h1 class="section-heading display-5 mb-4">Tu bolsa</h1>
 
     {% if bolsa.productos %}
-      <div class="row g-4">
-        <div class="col-lg-8">
-          <div class="list-group">
-            {% for item in bolsa.productos %}
-              <div class="list-group-item d-flex gap-3 align-items-center p-3">
-                <img src="{% static item.imagen %}"
-                     alt="{{ item.marca }} {{ item.nombre }}"
-                     class="rounded"
-                     width="80"
-                     height="80"
-                     style="object-fit: cover;">
-                <div class="flex-grow-1">
-                  <p class="brand-label mb-1">{{ item.marca }}</p>
-                  <h2 class="h6 fw-bold mb-1">{{ item.nombre }}</h2>
-                  <p class="text-secondary small mb-0">
-                    Talla {{ item.talla }} · 1 par
-                  </p>
-                </div>
-                <span class="price text-nowrap">${{ item.subtotal_formateado }}</span>
-                <form method="post"
-                      action="{% url 'tienda:eliminar_de_bolsa' item.linea_id %}">
-                  {% csrf_token %}
+      <form method="post" action="{% url 'tienda:finalizar_pedido' %}" id="formulario-compra">
+        {% csrf_token %}
+        <input type="hidden" name="seleccionados" value="">
+        <div class="row g-4">
+          <div class="col-lg-8">
+            <div class="list-group">
+              {% for item in bolsa.productos %}
+                <div class="list-group-item d-flex gap-3 align-items-center p-3">
+                  <input class="form-check-input seleccion-bolsa mt-0"
+                         type="checkbox"
+                         name="seleccionados"
+                         value="{{ item.linea_id }}"
+                         data-precio="{{ item.precio }}"
+                         aria-label="Seleccionar {{ item.marca }} {{ item.nombre }} talla {{ item.talla }} para comprar"
+                         style="width: 1rem; height: 1rem;">
+                  <img src="{% static item.imagen %}"
+                       alt="{{ item.marca }} {{ item.nombre }}"
+                       class="rounded"
+                       width="80"
+                       height="80"
+                       style="object-fit: cover;">
+                  <div class="flex-grow-1">
+                    <p class="brand-label mb-1">{{ item.marca }}</p>
+                    <h2 class="h6 fw-bold mb-1">{{ item.nombre }}</h2>
+                    <p class="text-secondary small mb-0">
+                      Talla {{ item.talla }} · 1 par
+                    </p>
+                  </div>
+                  <span class="price text-nowrap">${{ item.subtotal_formateado }}</span>
                   <button class="btn btn-outline-danger btn-sm"
                           type="submit"
+                          formaction="{% url 'tienda:eliminar_de_bolsa' item.linea_id %}"
                           aria-label="Eliminar {{ item.marca }} {{ item.nombre }} talla {{ item.talla }} de la bolsa">
                     Eliminar
                   </button>
-                </form>
-              </div>
-            {% endfor %}
+                </div>
+              {% endfor %}
+            </div>
+            <p class="text-secondary small mt-2 mb-0">
+              Marca los productos que quieres comprar; el total se actualiza solo.
+            </p>
           </div>
-        </div>
 
-        <div class="col-lg-4">
-          <div class="contact-panel p-4">
-            <p class="text-uppercase small fw-bold mb-2" style="letter-spacing: .14em; color: var(--lime);">Resumen</p>
-            <p class="mb-1 opacity-75">{{ bolsa.cantidad }} producto{{ bolsa.cantidad|pluralize }} en tu bolsa</p>
-            <p class="display-6 fw-bold mb-4">${{ bolsa.total_formateado }}</p>
-            <form method="post" action="{% url 'tienda:finalizar_pedido' %}">
-              {% csrf_token %}
+          <div class="col-lg-4">
+            <div class="contact-panel p-4">
+              <p class="text-uppercase small fw-bold mb-2" style="letter-spacing: .14em; color: var(--lime);">Resumen</p>
+              <p class="mb-1 opacity-75">{{ bolsa.cantidad }} producto{{ bolsa.cantidad|pluralize }} en tu bolsa</p>
+              <p class="small mb-2" id="seleccionados-texto">0 productos seleccionados</p>
+              <p class="display-6 fw-bold mb-4" id="total-bolsa">$0</p>
               <button class="btn btn-firme w-100" type="submit">Finalizar pedido</button>
-            </form>
-            <a class="btn btn-link text-white mt-2" href="{% url 'tienda:inicio' %}#productos">Seguir comprando</a>
+              <a class="btn btn-link text-white mt-2" href="{% url 'tienda:inicio' %}#productos">Seguir comprando</a>
+            </div>
           </div>
         </div>
-      </div>
+      </form>
+
+      <script>
+        (function () {
+          const casilleros = document.querySelectorAll('.seleccion-bolsa');
+          const total = document.getElementById('total-bolsa');
+          const resumen = document.getElementById('seleccionados-texto');
+
+          function actualizarResumen() {
+            let suma = 0;
+            let cantidad = 0;
+            casilleros.forEach(function (casillero) {
+              if (casillero.checked) {
+                suma += Number(casillero.dataset.precio);
+                cantidad += 1;
+              }
+            });
+            total.textContent = '$' + Math.round(suma)
+              .toString()
+              .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            resumen.textContent = cantidad + ' producto' + (cantidad === 1 ? '' : 's') +
+              ' seleccionado' + (cantidad === 1 ? '' : 's');
+          }
+
+          casilleros.forEach(function (casillero) {
+            casillero.addEventListener('change', actualizarResumen);
+          });
+          actualizarResumen();
+        })();
+      </script>
     {% else %}
       <div class="rounded-4 bg-light p-5 text-center">
         <h2 class="h5 fw-bold">Tu bolsa está vacía.</h2>

@@ -342,11 +342,42 @@ def eliminar_de_bolsa(request, linea_id):
 
 @require_POST
 def finalizar_pedido(request):
-    if request.session.get('bolsa'):
-        request.session.pop('bolsa')
-        messages.success(request, '¡Pedido finalizado! Gracias por comprar en Paso Firme.')
-    else:
+    bolsa = request.session.get('bolsa', [])
+    if not bolsa:
         messages.info(request, 'Tu bolsa está vacía.')
+        return redirect('tienda:inicio')
+
+    seleccionados = {
+        linea_id
+        for linea_id in request.POST.getlist('seleccionados')
+        if linea_id
+    }
+    comprados = [
+        articulo
+        for articulo in bolsa
+        if articulo.get('linea_id') in seleccionados
+    ]
+    if not comprados:
+        messages.info(request, 'Selecciona al menos un producto de la bolsa.')
+        return redirect('tienda:bolsa')
+
+    restantes = [
+        articulo
+        for articulo in bolsa
+        if articulo.get('linea_id') not in seleccionados
+    ]
+    if restantes:
+        request.session['bolsa'] = restantes
+    else:
+        request.session.pop('bolsa', None)
+
+    messages.success(request, '¡Pedido finalizado! Gracias por comprar en Paso Firme.')
+    if restantes:
+        messages.info(
+            request,
+            f'Quedan {len(restantes)} producto'
+            f'{"s" if len(restantes) != 1 else ""} en tu bolsa.',
+        )
 
     return redirect('tienda:inicio')
 
