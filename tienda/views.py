@@ -4,6 +4,7 @@ import tempfile
 import threading
 from pathlib import Path
 from urllib.parse import urlencode
+from uuid import uuid4
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
@@ -183,32 +184,21 @@ def administrar_login(request):
 
 
 def agregar_a_bolsa(session, producto, talla):
+    """Agrega cada par como una línea propia, aunque se repita producto y talla."""
     bolsa = session.get('bolsa', [])
-    existente = next(
-        (
-            item
-            for item in bolsa
-            if item['id'] == producto['id'] and item['talla'] == talla
-        ),
-        None,
+    bolsa.append(
+        {
+            'linea_id': uuid4().hex,
+            'id': producto['id'],
+            'nombre': producto['nombre'],
+            'marca': producto['marca'],
+            'precio': producto['precio'],
+            'precio_formateado': formatear_precio(producto['precio']),
+            'imagen': producto['imagen'],
+            'talla': talla,
+            'cantidad': 1,
+        }
     )
-
-    if existente is None:
-        bolsa.append(
-            {
-                'id': producto['id'],
-                'nombre': producto['nombre'],
-                'marca': producto['marca'],
-                'precio': producto['precio'],
-                'precio_formateado': formatear_precio(producto['precio']),
-                'imagen': producto['imagen'],
-                'talla': talla,
-                'cantidad': 1,
-            }
-        )
-    else:
-        existente['cantidad'] += 1
-
     session['bolsa'] = bolsa
 
 
@@ -293,17 +283,23 @@ def comprar(request, producto_id):
 
 
 def ver_bolsa(request):
+    # Bolsas creadas antes de usar líneas individuales siguen siendo eliminables.
+    bolsa = request.session.get('bolsa', [])
+    if any('linea_id' not in articulo for articulo in bolsa):
+        for articulo in bolsa:
+            articulo.setdefault('linea_id', uuid4().hex)
+        request.session['bolsa'] = bolsa
     return render(request, 'tienda/bolsa.html')
 
 
 @require_POST
-def eliminar_de_bolsa(request, producto_id, talla):
+def eliminar_de_bolsa(request, linea_id):
     bolsa = request.session.get('bolsa', [])
     item = next(
         (
             articulo
             for articulo in bolsa
-            if articulo['id'] == producto_id and articulo['talla'] == talla
+            if articulo.get('linea_id') == linea_id
         ),
         None,
     )
@@ -312,10 +308,11 @@ def eliminar_de_bolsa(request, producto_id, talla):
         messages.error(request, 'Ese artículo ya no está en tu bolsa.')
         return redirect('tienda:bolsa')
 
+    talla = item['talla']
     bolsa = [
         articulo
         for articulo in bolsa
-        if not (articulo['id'] == producto_id and articulo['talla'] == talla)
+        if articulo.get('linea_id') != linea_id
     ]
     if bolsa:
         request.session['bolsa'] = bolsa
@@ -326,7 +323,7 @@ def eliminar_de_bolsa(request, producto_id, talla):
     with _bloqueo_stock:
         productos = leer_productos()
         producto = next(
-            (producto for producto in productos if producto['id'] == producto_id),
+            (producto for producto in productos if producto['id'] == item['id']),
             None,
         )
         if producto is not None:

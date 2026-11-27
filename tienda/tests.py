@@ -121,6 +121,12 @@ class TiendaConStockTest(TestCase):
     def stock_total_de(self, producto_id):
         return sum(self.producto_de(producto_id).get('stock_por_talla', {}).values())
 
+    def lineas_de_la_bolsa(self):
+        return [
+            {clave: valor for clave, valor in item.items() if clave != 'linea_id'}
+            for item in self.client.session.get('bolsa', [])
+        ]
+
 
 class CompraTest(TiendaConStockTest):
     def test_el_catalogo_muestra_el_selector_de_talla_y_el_boton_de_agregar(self):
@@ -146,8 +152,9 @@ class CompraTest(TiendaConStockTest):
             f'Nike Air Motion talla 40 agregada a tu bolsa. '
             f'Quedan {quedan} par{"es" if quedan != 1 else ""} de la talla 40.',
         )
+        self.assertTrue(self.client.session['bolsa'][0]['linea_id'])
         self.assertEqual(
-            self.client.session['bolsa'],
+            self.lineas_de_la_bolsa(),
             [
                 {
                     'id': 1,
@@ -163,14 +170,21 @@ class CompraTest(TiendaConStockTest):
         )
         self.assertContains(response, 'bg-danger bolsa-contador">1<')
 
-    def test_agregar_misma_talla_suma_cantidad_y_rebaja_solo_esa_talla(self):
+    def test_agregar_misma_talla_crea_dos_lineas_y_rebaja_solo_esa_talla(self):
         self.client.post('/comprar/1/', {'talla': '40'})
         self.client.post('/comprar/1/', {'talla': '40'})
 
         self.assertEqual(self.stock_de(1, '40'), self.stock_inicial[1]['40'] - 2)
         self.assertEqual(self.stock_de(1, '41'), self.stock_inicial[1]['41'])
-        self.assertEqual(self.client.session['bolsa'][0]['cantidad'], 2)
-        self.assertEqual(len(self.client.session['bolsa']), 1)
+        self.assertEqual(len(self.lineas_de_la_bolsa()), 2)
+        self.assertEqual(
+            [item['cantidad'] for item in self.client.session['bolsa']],
+            [1, 1],
+        )
+        self.assertEqual(
+            len({item['linea_id'] for item in self.client.session['bolsa']}),
+            2,
+        )
 
     def test_agregar_otra_talla_crea_otro_item_y_rebaja_cada_talla(self):
         self.client.post('/comprar/1/', {'talla': '40'})
@@ -269,18 +283,37 @@ class BolsaTest(TiendaConStockTest):
         self.assertContains(response, 'Finalizar pedido')
         self.assertContains(response, 'bg-danger bolsa-contador">2<')
 
-    def test_bolsa_muestra_el_boton_de_eliminar(self):
+    def test_bolsa_muestra_productos_repetidos_en_lineas_separadas(self):
+        self.client.post('/comprar/1/', {'talla': '40'})
         self.client.post('/comprar/1/', {'talla': '40'})
 
         response = self.client.get('/bolsa/')
 
-        self.assertContains(response, 'action="/bolsa/eliminar/1/40/"')
+        self.assertContains(
+            response,
+            '<h2 class="h6 fw-bold mb-1">Air Motion</h2>',
+            count=2,
+        )
+        self.assertContains(response, 'Talla 40 · 1 par', count=2)
+        self.assertContains(response, '$89.990', count=2)
+        self.assertContains(response, '$179.980')
+        self.assertContains(response, 'btn btn-outline-danger btn-sm', count=2)
+        self.assertContains(response, 'bg-danger bolsa-contador">2<')
+
+    def test_bolsa_muestra_el_boton_de_eliminar(self):
+        self.client.post('/comprar/1/', {'talla': '40'})
+        linea_id = self.client.session['bolsa'][0]['linea_id']
+
+        response = self.client.get('/bolsa/')
+
+        self.assertContains(response, f'action="/bolsa/eliminar/{linea_id}/"')
         self.assertContains(response, 'Eliminar')
 
     def test_eliminar_quita_el_articulo_y_devuelve_el_stock(self):
         self.client.post('/comprar/1/', {'talla': '40'})
+        linea_id = self.client.session['bolsa'][0]['linea_id']
 
-        response = self.client.post('/bolsa/eliminar/1/40/', follow=True)
+        response = self.client.post(f'/bolsa/eliminar/{linea_id}/', follow=True)
 
         self.assertEqual(self.stock_de(1, '40'), self.stock_inicial[1]['40'])
         self.assertNotIn('bolsa', self.client.session)
@@ -291,22 +324,29 @@ class BolsaTest(TiendaConStockTest):
         self.assertContains(response, 'Tu bolsa está vacía.')
         self.assertNotContains(response, 'bg-danger bolsa-contador')
 
-    def test_eliminar_devuelve_todas_las_unidades_de_la_cantidad(self):
+    def test_eliminar_una_linea_repeticion_devuelve_un_par_y_deja_la_otra(self):
         self.client.post('/comprar/1/', {'talla': '40'})
         self.client.post('/comprar/1/', {'talla': '40'})
+        ids = [item['linea_id'] for item in self.client.session['bolsa']]
 
         self.assertEqual(self.stock_de(1, '40'), self.stock_inicial[1]['40'] - 2)
 
-        self.client.post('/bolsa/eliminar/1/40/')
+        response = self.client.post(f'/bolsa/eliminar/{ids[0]}/', follow=True)
 
-        self.assertEqual(self.stock_de(1, '40'), self.stock_inicial[1]['40'])
-        self.assertNotIn('bolsa', self.client.session)
+        self.assertEqual(self.stock_de(1, '40'), self.stock_inicial[1]['40'] - 1)
+        self.assertEqual(
+            [item['linea_id'] for item in self.client.session['bolsa']],
+            [ids[1]],
+        )
+        self.assertContains(response, 'bg-danger bolsa-contador">1<')
+        self.assertContains(response, '$89.990')
 
     def test_eliminar_solo_quita_la_talla_elegida(self):
         self.client.post('/comprar/1/', {'talla': '40'})
         self.client.post('/comprar/1/', {'talla': '41'})
+        linea_id = self.client.session['bolsa'][0]['linea_id']
 
-        response = self.client.post('/bolsa/eliminar/1/40/', follow=True)
+        response = self.client.post(f'/bolsa/eliminar/{linea_id}/', follow=True)
 
         self.assertEqual(self.stock_de(1, '40'), self.stock_inicial[1]['40'])
         self.assertEqual(self.stock_de(1, '41'), self.stock_inicial[1]['41'] - 1)
@@ -321,7 +361,7 @@ class BolsaTest(TiendaConStockTest):
     def test_eliminar_articulo_ausente_no_modifica_la_bolsa_ni_el_stock(self):
         self.client.post('/comprar/1/', {'talla': '40'})
 
-        response = self.client.post('/bolsa/eliminar/1/41/', follow=True)
+        response = self.client.post('/bolsa/eliminar/no-existe/', follow=True)
 
         self.assertEqual(self.stock_de(1, '40'), self.stock_inicial[1]['40'] - 1)
         self.assertEqual(self.stock_de(1, '41'), self.stock_inicial[1]['41'])
@@ -332,7 +372,7 @@ class BolsaTest(TiendaConStockTest):
         self.assertContains(response, 'Ese artículo ya no está en tu bolsa.')
 
     def test_eliminar_solo_acepta_post(self):
-        response = self.client.get('/bolsa/eliminar/1/40/')
+        response = self.client.get('/bolsa/eliminar/no-existe/')
 
         self.assertEqual(response.status_code, 405)
 

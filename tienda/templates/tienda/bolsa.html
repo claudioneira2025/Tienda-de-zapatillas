@@ -22,12 +22,12 @@
                   <p class="brand-label mb-1">{{ item.marca }}</p>
                   <h2 class="h6 fw-bold mb-1">{{ item.nombre }}</h2>
                   <p class="text-secondary small mb-0">
-                    Talla {{ item.talla }} · Cantidad {{ item.cantidad }}
+                    Talla {{ item.talla }} · 1 par
                   </p>
                 </div>
                 <span class="price text-nowrap">${{ item.subtotal_formateado }}</span>
                 <form method="post"
-                      action="{% url 'tienda:eliminar_de_bolsa' item.id item.talla %}">
+                      action="{% url 'tienda:eliminar_de_bolsa' item.linea_id %}">
                   {% csrf_token %}
                   <button class="btn btn-outline-danger btn-sm"
                           type="submit"

@@ -10,7 +10,7 @@ urlpatterns = [
     path('bolsa/', views.ver_bolsa, name='bolsa'),
     path('bolsa/finalizar/', views.finalizar_pedido, name='finalizar_pedido'),
     path(
-        'bolsa/eliminar/<int:producto_id>/<str:talla>/',
+        'bolsa/eliminar/<str:linea_id>/',
         views.eliminar_de_bolsa,
         name='eliminar_de_bolsa',
     ),
