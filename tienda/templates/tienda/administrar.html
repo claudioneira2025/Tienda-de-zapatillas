@@ -1,0 +1,58 @@
+{% extends "tienda/base.html" %}
+
+{% block contenido %}
+  <section class="container py-5" id="administrar">
+    <p class="eyebrow mb-2">Solo personal autorizado</p>
+    <h1 class="section-heading display-5 mb-3">Administrar stock</h1>
+    <p class="text-secondary mb-4">
+      Edita las existencias de cada talla y guarda los cambios. El total de cada
+      zapatilla se calcula automáticamente sumando sus tallas.
+    </p>
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="table-responsive rounded-4 border">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Zapatilla</th>
+              {% for talla in tallas %}
+                <th scope="col" class="text-center">Talla {{ talla }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for producto in productos %}
+              <tr>
+                <th scope="row">
+                  <span class="d-block">{{ producto.marca }} {{ producto.nombre }}</span>
+                  <small class="text-secondary fw-normal">Total: {{ producto.stock }}</small>
+                </th>
+                {% for talla in producto.tallas %}
+                  <td>
+                    <label class="visually-hidden" for="stock-{{ producto.id }}-{{ talla.numero }}">
+                      Stock talla {{ talla.numero }} de {{ producto.nombre }}
+                    </label>
+                    <input class="form-control form-control-sm text-center"
+                           type="number"
+                           min="0"
+                           step="1"
+                           required
+                           id="stock-{{ producto.id }}-{{ talla.numero }}"
+                           name="stock_{{ producto.id }}_{{ talla.numero }}"
+                           value="{{ talla.stock }}">
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        <button class="btn btn-firme" type="submit">Guardar stock</button>
+        <a class="btn btn-outline-secondary" href="{% url 'tienda:inicio' %}#productos">Ver tienda</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

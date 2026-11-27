@@ -4,7 +4,17 @@
     "nombre": "Air Motion",
     "marca": "Nike",
     "precio": 89990,
-    "stock": 12,
+    "stock_por_talla": {
+      "37": 1,
+      "38": 1,
+      "39": 1,
+      "40": 1,
+      "41": 10,
+      "42": 1,
+      "43": 1,
+      "44": 1,
+      "45": 1
+    },
     "imagen": "tienda/img/air-motion.jpg"
   },
   {
@@ -12,7 +22,17 @@
     "nombre": "Court Vision",
     "marca": "Nike",
     "precio": 74990,
-    "stock": 0,
+    "stock_por_talla": {
+      "37": 0,
+      "38": 0,
+      "39": 0,
+      "40": 0,
+      "41": 0,
+      "42": 0,
+      "43": 0,
+      "44": 0,
+      "45": 0
+    },
     "imagen": "tienda/img/court-vision.jpg"
   },
   {
@@ -20,7 +40,17 @@
     "nombre": "Ultrarun 5",
     "marca": "Adidas",
     "precio": 82990,
-    "stock": 8,
+    "stock_por_talla": {
+      "37": 1,
+      "38": 1,
+      "39": 1,
+      "40": 1,
+      "41": 1,
+      "42": 1,
+      "43": 1,
+      "44": 1,
+      "45": 0
+    },
     "imagen": "tienda/img/adidas-ultrarun-5.jpg"
   },
   {
@@ -28,7 +58,17 @@
     "nombre": "Grand Court",
     "marca": "Adidas",
     "precio": 69990,
-    "stock": 5,
+    "stock_por_talla": {
+      "37": 1,
+      "38": 1,
+      "39": 1,
+      "40": 1,
+      "41": 1,
+      "42": 0,
+      "43": 0,
+      "44": 0,
+      "45": 0
+    },
     "imagen": "tienda/img/adidas-grand-court.jpg"
   },
   {
@@ -36,7 +76,17 @@
     "nombre": "Suede Classic",
     "marca": "Puma",
     "precio": 65990,
-    "stock": 4,
+    "stock_por_talla": {
+      "37": 1,
+      "38": 1,
+      "39": 1,
+      "40": 1,
+      "41": 0,
+      "42": 0,
+      "43": 0,
+      "44": 0,
+      "45": 0
+    },
     "imagen": "tienda/img/puma-suede-classic.jpg"
   },
   {
@@ -44,7 +94,17 @@
     "nombre": "RS-X Street",
     "marca": "Puma",
     "precio": 99990,
-    "stock": 0,
+    "stock_por_talla": {
+      "37": 0,
+      "38": 0,
+      "39": 0,
+      "40": 0,
+      "41": 0,
+      "42": 0,
+      "43": 0,
+      "44": 0,
+      "45": 0
+    },
     "imagen": "tienda/img/puma-rs-x-street.jpg"
   },
   {
@@ -52,7 +112,17 @@
     "nombre": "574 Core",
     "marca": "New Balance",
     "precio": 94990,
-    "stock": 6,
+    "stock_por_talla": {
+      "37": 1,
+      "38": 1,
+      "39": 1,
+      "40": 1,
+      "41": 1,
+      "42": 1,
+      "43": 0,
+      "44": 0,
+      "45": 0
+    },
     "imagen": "tienda/img/574-core.jpg"
   },
   {
@@ -60,7 +130,17 @@
     "nombre": "Fresh Foam Arishi",
     "marca": "New Balance",
     "precio": 79990,
-    "stock": 3,
+    "stock_por_talla": {
+      "37": 1,
+      "38": 1,
+      "39": 1,
+      "40": 0,
+      "41": 0,
+      "42": 0,
+      "43": 0,
+      "44": 0,
+      "45": 0
+    },
     "imagen": "tienda/img/new-balance-fresh-foam-arishi.jpg"
   }
 ]

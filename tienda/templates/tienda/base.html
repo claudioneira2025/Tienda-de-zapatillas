@@ -145,6 +145,23 @@
       background: var(--green);
     }
 
+    .btn-firme:disabled,
+    .btn-firme:disabled:hover {
+      color: var(--muted);
+      background: #e9ecea;
+      cursor: not-allowed;
+    }
+
+    .bolsa-enlace {
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    .bolsa-contador {
+      font-size: .65rem;
+      min-width: 1.35rem;
+    }
+
     .section-heading {
       letter-spacing: -.045em;
       font-weight: 800;
@@ -248,13 +265,52 @@
           <li class="nav-item"><a class="nav-link" href="{% url 'tienda:inicio' %}#inicio">Inicio</a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'tienda:inicio' %}#productos">Productos</a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'tienda:inicio' %}#contacto">Contacto</a></li>
+          {% if user.is_staff %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'tienda:administrar' %}">Administrar</a></li>
+          {% endif %}
+          <li class="nav-item">
+            <a class="nav-link position-relative d-flex align-items-center gap-1"
+               href="{% url 'tienda:bolsa' %}"
+               aria-label="Ver bolsa: {{ bolsa.cantidad }} producto{{ bolsa.cantidad|pluralize }}">
+              <span class="bolsa-enlace" aria-hidden="true">🛍️</span>
+              <span>Bolsa</span>
+              {% if bolsa.cantidad %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger bolsa-contador">{{ bolsa.cantidad }}</span>
+              {% endif %}
+            </a>
+          </li>
+          {% if user.is_authenticated %}
+            <li class="nav-item"><span class="nav-link">Hola, {{ user.username }}</span></li>
+            <li class="nav-item">
+              <form method="post" action="{% url 'tienda:logout' %}" class="m-0">
+                {% csrf_token %}
+                <button class="btn btn-link nav-link" type="submit">Salir</button>
+              </form>
+            </li>
+          {% else %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'tienda:login' %}">Iniciar sesión</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'tienda:registro' %}">Registro</a></li>
+          {% endif %}
           <li class="nav-item"><a class="btn btn-firme ms-lg-2" href="{% url 'tienda:inicio' %}#productos">Ver colección</a></li>
         </ul>
       </div>
     </div>
   </nav>
 
+  {% if messages %}
+    <div class="container pt-3">
+      {% for message in messages %}
+        <div class="alert alert-dismissible fade show {% if 'error' in message.tags %}alert-danger{% elif 'success' in message.tags %}alert-success{% else %}alert-info{% endif %}"
+             role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   <main>
+    {% block contenido %}
     <section class="hero" id="inicio">
       <div class="container">
         <div class="row align-items-center">
@@ -320,6 +376,22 @@
                       <span class="badge rounded-pill stock-badge out">Agotado</span>
                     {% endif %}
                   </div>
+                  <form method="post" action="{% url 'tienda:comprar' producto.id %}" class="mt-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="marca" value="{{ marca_seleccionada }}">
+                    <label class="form-label small text-secondary mb-1" for="talla-{{ producto.id }}">Talla</label>
+                    <select class="form-select form-select-sm mb-2" id="talla-{{ producto.id }}" name="talla" required>
+                      <option value="" selected disabled>Elige tu talla</option>
+                      {% for talla in producto.tallas %}
+                        <option value="{{ talla.numero }}" {% if not talla.disponible %}disabled{% endif %}>
+                          {{ talla.numero }}{% if talla.disponible %} ({{ talla.stock }} disponible{{ talla.stock|pluralize }}){% else %} (agotada){% endif %}
+                        </option>
+                      {% endfor %}
+                    </select>
+                    <button class="btn btn-firme w-100 py-2" type="submit" {% if producto.stock <= 0 %}disabled{% endif %}>
+                      {% if producto.stock > 0 %}Agregar a la bolsa{% else %}Agotado{% endif %}
+                    </button>
+                  </form>
                 </div>
               </article>
             </div>
@@ -349,6 +421,7 @@
         </div>
       </div>
     </section>
+    {% endblock %}
   </main>
 
   <footer class="site-footer container py-4 mt-4 border-top d-flex flex-column flex-sm-row justify-content-between gap-2">

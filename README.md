@@ -66,7 +66,10 @@ PasoFirme/
 │   │   └── productos.json
 │   ├── templates/
 │   │   └── tienda/
-│   │       └── base.html
+│   │       ├── administrar.html
+│   │       ├── autenticacion.html
+│   │       ├── base.html
+│   │       └── bolsa.html
 │   ├── static/
 │   │   └── tienda/
 │   │       └── img/
@@ -74,6 +77,8 @@ PasoFirme/
 │   │           └── fotos del catálogo
 │   ├── __init__.py
 │   ├── apps.py
+│   ├── context_processors.py
+│   ├── forms.py
 │   ├── tests.py
 │   ├── urls.py
 │   └── views.py
@@ -86,7 +91,7 @@ PasoFirme/
 
 ## Catálogo y filtro
 
-Los ocho productos están definidos en `tienda/data/productos.json`, cada uno con `id`, `nombre`, `marca`, `precio`, `stock` e imagen. La vista abre ese archivo, obtiene las marcas para el selector y cuenta con un ciclo `for` y una condición `if` cuántos productos del resultado tienen stock mayor que cero.
+Los ocho productos están definidos en `tienda/data/productos.json`, cada uno con `id`, `nombre`, `marca`, `precio`, `stock_por_talla` e imagen. `stock_por_talla` es un objeto con una clave por talla (del 37 al 45) y su cantidad disponible. La vista abre ese archivo, obtiene las marcas para el selector y cuenta con un ciclo `for` y una condición `if` cuántos productos del resultado tienen alguna talla con stock.
 
 El filtro no distingue mayúsculas de minúsculas:
 
@@ -94,11 +99,11 @@ El filtro no distingue mayúsculas de minúsculas:
 - Solo una marca: <http://127.0.0.1:8000/?marca=Nike>
 - También acepta otra capitalización: <http://127.0.0.1:8000/?marca=nike>
 
-La cantidad mostrada corresponde a los productos con stock dentro del resultado filtrado. El precio está expresado en la moneda de ejemplo del catálogo; puedes editar nombres, marcas, precios y existencias directamente en el JSON.
+La cantidad mostrada corresponde a los productos con alguna talla disponible dentro del resultado filtrado. El total que aparece en cada tarjeta se calcula sumando todas las tallas. El precio está expresado en la moneda de ejemplo del catálogo; puedes editar nombres, marcas, precios y las existencias de cada talla directamente en el JSON.
 
 ## Pruebas
 
-Ejecuta las pruebas de la vista, el filtro y el estado vacío con:
+Ejecuta todas las pruebas del proyecto con:
 
 ```powershell
 python manage.py test tienda
@@ -107,3 +112,40 @@ python manage.py test tienda
 ## Configuración para producción
 
 En desarrollo local, el sitio usa una clave de uso exclusivo local. En producción, configura `DJANGO_SECRET_KEY` con un valor privado, `DJANGO_DEBUG=false` y `DJANGO_ALLOWED_HOSTS` con los dominios permitidos, además de un servidor web adecuado. No publiques la clave secreta. El correo del botón de contacto (`contacto@pasofirme.example`) es un valor de ejemplo que debes reemplazar.
+
+.\venv\Scripts\python.exe manage.py runserver 127.0.0.1:8001
+
+## Tallas, bolsa y compra
+
+Cada tarjeta tiene un selector de talla (del 37 al 45) que muestra cuántas unidades quedan y desactiva las tallas agotadas. El botón **Agregar a la bolsa** envía un `POST` a `/comprar/<id>/` con la talla elegida. La vista comprueba que el producto exista, que la talla sea válida y que esa talla concreta tenga stock; si es así, resta una unidad solo de `stock_por_talla[talla]` en `tienda/data/productos.json` y guarda el artículo en la bolsa de la sesión (`id`, talla, precio y cantidad). Agregar dos veces la misma zapatilla y talla suma la cantidad y descuenta dos unidades de esa talla, sin tocar las demás. Si la talla elegida está agotada pero quedan otras, se muestra un error específico; si no queda ninguna talla, el botón aparece desactivado como **Agotado**.
+
+La navbar muestra el icono 🛍️ con el número de artículos y enlaza a `/bolsa/`, donde se ven las tallas, las cantidades, el subtotal y el total. Cada línea tiene un botón **Eliminar** (`POST /bolsa/eliminar/<id>/<talla>/`) que quita ese producto y talla de la bolsa y devuelve al catálogo todas las unidades que se habían descontado al agregarlo; las demás tallas y artículos no se tocan. **Finalizar pedido** (`POST /bolsa/finalizar/`) vacía la bolsa; el stock ya se descontó al agregar cada artículo, así que no se devuelve ni se vuelve a restar.
+
+El archivo se reescribe por completo usando un archivo temporal y un bloqueo en memoria para que dos compras simultáneas dentro del mismo proceso no se pisen. Si vas a servir la app con varios procesos o servidores, convendría mover el stock a una tabla con una fila por producto y talla y usar una actualización atómica (`F('stock')`).
+
+Los totales anteriores del catálogo se migraron a `stock_por_talla` repartiéndolos de forma uniforme entre las nueve tallas; ajusta las cantidades desde la pantalla de administración o editando el JSON.
+
+Ejecuta las pruebas del catálogo, las tallas, la bolsa, la compra, la administración y los accesos con:
+
+```powershell
+python manage.py test tienda
+```
+
+## Accesos: clientes y administrador
+
+Hay dos formularios de entrada distintos, con la misma plantilla pero permisos diferentes:
+
+- **Clientes:** `/registro/` crea la cuenta y entra automáticamente; `/login/` permite volver a entrar. Si no hay sesión, la navbar muestra **Iniciar sesión** y **Registro**; si la hay, muestra `Hola, <usuario>` y **Salir** (`POST /logout/`).
+- **Administrador:** `/administrar/login/` es una página propia con el estilo de la tienda. Solo acepta cuentas con `is_staff`: si intenta entrar un usuario normal, se muestra un error y no se inicia sesión. Tras entrar se vuelve a `/administrar/` (o al destino indicado en `next`). Si se intenta abrir `/administrar/` sin sesión de staff, se redirige a este login.
+
+Los enlaces `next` solo aceptan rutas del propio sitio; se ignoran las URLs externas.
+
+Crea la cuenta de administrador con:
+
+```powershell
+python manage.py createsuperuser
+```
+
+## Pantalla de administración
+
+La ruta `/administrar/` muestra una tabla con una columna por talla y un campo numérico por zapatilla. Al guardar se validan los valores: deben ser enteros mayores o iguales que cero. La vista usa el mismo bloqueo que las compras para no mezclar escrituras, y el total de cada zapatilla se recalcula solo. Si quieres saltarte la pantalla, el panel clásico de Django sigue disponible en `/admin/`.
