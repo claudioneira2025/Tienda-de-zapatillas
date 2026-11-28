@@ -6,6 +6,7 @@ app_name = 'tienda'
 
 urlpatterns = [
     path('', views.inicio, name='inicio'),
+    path('clima/api/', views.clima_api, name='clima_api'),
     path('comprar/<int:producto_id>/', views.comprar, name='comprar'),
     path('bolsa/', views.ver_bolsa, name='bolsa'),
     path('bolsa/finalizar/', views.finalizar_pedido, name='finalizar_pedido'),

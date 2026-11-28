@@ -77,6 +77,7 @@ PasoFirme/
 │   │           └── fotos del catálogo
 │   ├── __init__.py
 │   ├── apps.py
+│   ├── clima.py
 │   ├── context_processors.py
 │   ├── forms.py
 │   ├── tests.py
@@ -108,6 +109,23 @@ Ejecuta todas las pruebas del proyecto con:
 ```powershell
 python manage.py test tienda
 ```
+
+## Clima y zona horaria en la navbar
+
+La barra de navegación muestra un widget con el icono, la temperatura, el estado del tiempo y la hora local. Al cargar cualquier página, el navegador solicita la geolocalización del visitante (`navigator.geolocation`) y llama a `/clima/api/?lat=<latitud>&lon=<longitud>`. Esa vista valida las coordenadas y, desde `tienda/clima.py`, consulta la API gratuita de Open-Meteo (`current=temperature_2m,weather_code&timezone=auto`), que también devuelve la zona horaria IANA del lugar. El reloj se calcula en el navegador con `Intl.DateTimeFormat` usando esa zona, y se actualiza cada 30 segundos.
+
+Si el visitante rechaza el permiso, no hay geolocalización o falla la consulta, se usa la ubicación de respaldo configurada y se etiqueta el resultado con el nombre de la ciudad. Las respuestas se guardan 10 minutos en la caché de Django (60 segundos si hubo error) para no repetir llamadas innecesarias.
+
+La ciudad por defecto se puede cambiar con variables de entorno antes de arrancar el servidor:
+
+```powershell
+$env:CLIMA_LATITUD = '-33.45'
+$env:CLIMA_LONGITUD = '-70.67'
+$env:CLIMA_CIUDAD = 'Santiago'
+$env:CLIMA_ZONA_HORARIA = 'America/Santiago'
+```
+
+La geolocalización solo funciona en `localhost` o HTTPS, que son los contextos seguros exigidos por los navegadores. En HTTP normal se mostrará directamente el clima de la ciudad configurada.
 
 ## Configuración para producción
 

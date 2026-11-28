@@ -1,3 +1,5 @@
+from django.conf import settings
+
 from .views import formatear_precio
 
 
@@ -23,3 +25,8 @@ def bolsa_contexto(request):
             'total_formateado': formatear_precio(total),
         },
     }
+
+
+def clima_contexto(request):
+    """Expone la zona horaria de respaldo para el reloj de la navbar."""
+    return {'clima_zona_horaria': settings.CLIMA_ZONA_HORARIA}

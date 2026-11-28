@@ -72,6 +72,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'tienda.context_processors.bolsa_contexto',
+                'tienda.context_processors.clima_contexto',
             ],
         },
     },
@@ -120,6 +121,13 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 
 USE_TZ = True
+
+
+# Clima y zona horaria de respaldo (Open-Meteo)
+CLIMA_LATITUD = float(os.environ.get('CLIMA_LATITUD', '-33.45'))
+CLIMA_LONGITUD = float(os.environ.get('CLIMA_LONGITUD', '-70.67'))
+CLIMA_CIUDAD = os.environ.get('CLIMA_CIUDAD', 'Santiago')
+CLIMA_ZONA_HORARIA = os.environ.get('CLIMA_ZONA_HORARIA', 'America/Santiago')
 
 
 # Static files (CSS, JavaScript, Images)

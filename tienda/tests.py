@@ -1,9 +1,13 @@
+import json
 import shutil
 import tempfile
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import URLError
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 
 from . import views
@@ -675,3 +679,101 @@ class AutenticacionTest(TestCase):
         self.assertContains(response, 'Hola, cliente')
         self.assertContains(response, 'Salir')
         self.assertNotContains(response, 'Iniciar sesión')
+
+
+class ClimaTest(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def respuesta_api(self, temperatura=23.2, codigo=0, zona='America/Santiago'):
+        datos = {
+            'timezone': zona,
+            'current': {
+                'time': '2026-11-27T21:45',
+                'temperature_2m': temperatura,
+                'weather_code': codigo,
+            },
+        }
+        return BytesIO(json.dumps(datos).encode('utf-8'))
+
+    def test_api_devuelve_clima_y_zona_horaria_de_las_coordenadas(self):
+        with patch('tienda.clima.urlopen') as urlopen:
+            urlopen.return_value = self.respuesta_api(temperatura=18.6, codigo=2)
+            response = self.client.get('/clima/api/', {'lat': '-33.45', 'lon': '-70.67'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                'temperatura': 19,
+                'descripcion': 'Parcialmente nublado',
+                'icono': '⛅',
+                'zona_horaria': 'America/Santiago',
+                'disponible': True,
+                'es_fallback': False,
+                'ciudad': '',
+            },
+        )
+        url_llamada = urlopen.call_args.args[0]
+        self.assertIn('latitude=-33.4500', url_llamada)
+        self.assertIn('longitude=-70.6700', url_llamada)
+        self.assertIn('timezone=auto', url_llamada)
+
+    def test_sin_coordenadas_usa_la_ciudad_configurada(self):
+        with patch('tienda.clima.urlopen') as urlopen:
+            urlopen.return_value = self.respuesta_api()
+            response = self.client.get('/clima/api/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['ciudad'], 'Santiago')
+        self.assertTrue(response.json()['es_fallback'])
+        self.assertTrue(response.json()['disponible'])
+
+    def test_coordenadas_invalidas_devuelven_error(self):
+        for parametros in (
+            {'lat': 'abc', 'lon': '1'},
+            {'lat': '95', 'lon': '0'},
+            {'lat': '-33.45'},
+        ):
+            response = self.client.get('/clima/api/', parametros)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('error', response.json())
+
+    def test_fallo_de_la_api_usa_la_ciudad_configurada(self):
+        with patch('tienda.clima.urlopen', side_effect=URLError('sin red')) as urlopen:
+            response = self.client.get('/clima/api/', {'lat': '10', 'lon': '20'})
+
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                'temperatura': None,
+                'descripcion': 'Clima no disponible',
+                'icono': '—',
+                'zona_horaria': 'America/Santiago',
+                'disponible': False,
+                'es_fallback': True,
+                'ciudad': 'Santiago',
+            },
+        )
+
+    def test_consultas_repetidas_usan_la_memoria_cache(self):
+        with patch('tienda.clima.urlopen') as urlopen:
+            urlopen.return_value = self.respuesta_api()
+            self.client.get('/clima/api/', {'lat': '-33.45', 'lon': '-70.67'})
+            self.client.get('/clima/api/', {'lat': '-33.45', 'lon': '-70.67'})
+
+        self.assertEqual(urlopen.call_count, 1)
+
+    def test_endpoint_solo_acepta_get(self):
+        self.assertEqual(self.client.post('/clima/api/').status_code, 405)
+
+    def test_la_navbar_incluye_el_widget_de_clima(self):
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="clima-widget"')
+        self.assertContains(response, 'id="clima-reloj"')
+        self.assertContains(response, 'navigator.geolocation')
+        self.assertContains(response, '/clima/api/')

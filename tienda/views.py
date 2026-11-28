@@ -9,11 +9,13 @@ from uuid import uuid4
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import login, logout
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
+from .clima import coordenadas_validas, obtener_clima
 from .forms import LoginForm, RegistroForm
 
 
@@ -200,6 +202,28 @@ def agregar_a_bolsa(session, producto, talla):
         }
     )
     session['bolsa'] = bolsa
+
+
+@require_GET
+def clima_api(request):
+    """Devuelve en JSON el clima y la zona horaria para el widget de la navbar."""
+    latitud_cruda = request.GET.get('lat')
+    longitud_cruda = request.GET.get('lon')
+
+    if (latitud_cruda is None) != (longitud_cruda is None):
+        return JsonResponse({'error': 'Coordenadas incompletas.'}, status=400)
+
+    latitud = longitud = None
+    if latitud_cruda is not None:
+        try:
+            latitud = float(latitud_cruda)
+            longitud = float(longitud_cruda)
+        except ValueError:
+            return JsonResponse({'error': 'Coordenadas no válidas.'}, status=400)
+        if not coordenadas_validas(latitud, longitud):
+            return JsonResponse({'error': 'Coordenadas no válidas.'}, status=400)
+
+    return JsonResponse(obtener_clima(latitud, longitud))
 
 
 def inicio(request):
